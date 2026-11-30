@@ -138,10 +138,39 @@ class RecorderService : LifecycleService() {
 
                 val outputOptions = createOutputOptions()
 
-                activeRecording = recorder
-                    .prepareRecording(this, outputOptions)
-                    .withAudioEnabled()
-                    .start(
+                
+activeRecording = recorder
+    .prepareRecording(this, outputOptions)
+    .withAudioEnabled()
+    .start(
+        ContextCompat.getMainExecutor(this),
+        { event: VideoRecordEvent ->
+            when (event) {
+                is VideoRecordEvent.Start -> {
+                    updateNotification(
+                        "ĐANG GHI · Camera trước · SD"
+                    )
+                }
+
+                is VideoRecordEvent.Finalize -> {
+                    activeRecording = null
+
+                    if (event.hasError()) {
+                        updateNotification(
+                            "Ghi lỗi (${event.error})"
+                        )
+                    } else {
+                        updateNotification(
+                            "Đã lưu video. Chạm Dừng để thoát."
+                        )
+                    }
+
+                    cleanOldMedia()
+                }
+            }
+        }
+    )
+
                         ContextCompat.getMainExecutor(this),
                         object : androidx.camera.video.RecordEventListener {
                             override fun onEvent(
