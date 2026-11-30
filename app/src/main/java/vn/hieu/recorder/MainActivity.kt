@@ -139,7 +139,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    private fun confirmDelete() {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun confirmDelete() {
         val targets = selected.filter { !prefs.getBoolean(it, false) }.toList()
         if (targets.isEmpty()) { Toast.makeText(this, "Chưa chọn video có thể xóa.", Toast.LENGTH_SHORT).show(); return }
         AlertDialog.Builder(this).setTitle("Xác nhận xóa")
