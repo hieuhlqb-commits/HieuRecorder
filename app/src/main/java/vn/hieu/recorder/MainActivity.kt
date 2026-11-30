@@ -37,9 +37,11 @@ class MainActivity : Activity() {
         root.addView(status)
         locationText = TextView(this).apply { textSize = 15f; text = "Đang lấy thời gian và vị trí…"; setPadding(0,0,0,16) }
         root.addView(locationText)
-        root.addView(Button(this).apply { text = "⏺  BẮT ĐẦU GHI"; setOnClickListener { requestAndStart() } })
-        root.addView(Button(this).apply { text = "⏹  DỪNG GHI"; setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } })
-        root.addView(Button(this).apply { text = "↻  LÀM MỚI"; setOnClickListener { showVideos() } })\n        root.addView(Button(this).apply { text = "▣  CỬA SỔ NỔI GPS / GHI"; setOnClickListener { openFloatingControls() } })
+        val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 3f }
+        primaryActions.addView(Button(this).apply { text = "⏺ GHI"; textSize = 12f; minHeight = dp(44); setPadding(2, 0, 2, 0); setOnClickListener { requestAndStart() } }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        primaryActions.addView(Button(this).apply { text = "⏹ DỪNG"; textSize = 12f; minHeight = dp(44); setPadding(2, 0, 2, 0); setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        primaryActions.addView(Button(this).apply { text = "↻ LÀM MỚI"; textSize = 11f; minHeight = dp(44); setPadding(2, 0, 2, 0); setOnClickListener { showVideos() } }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(primaryActions)\n        root.addView(Button(this).apply { text = "▣  CỬA SỔ NỔI GPS / GHI"; setOnClickListener { openFloatingControls() } })
         setContentView(ScrollView(this).apply { addView(root) })
         updateLocation()
         showVideos()
@@ -139,7 +141,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openFloatingControls() {\n        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {\n            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))\n            Toast.makeText(this, "Cho phép Hieu Recorder hiển thị trên ứng dụng khác, rồi bấm nút này lần nữa.", Toast.LENGTH_LONG).show()\n            return\n        }\n        startService(Intent(this, FloatingControlService::class.java))\n    }\n\n    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun openFloatingControls() {
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {\n            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))\n            Toast.makeText(this, "Cho phép Hieu Recorder hiển thị trên ứng dụng khác, rồi bấm nút này lần nữa.", Toast.LENGTH_LONG).show()\n            return\n        }
+        startService(Intent(this, FloatingControlService::class.java))
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun confirmDelete() {
         val targets = selected.filter { !prefs.getBoolean(it, false) }.toList()
