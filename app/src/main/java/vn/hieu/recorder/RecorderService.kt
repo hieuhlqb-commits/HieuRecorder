@@ -9,12 +9,29 @@ import android.content.ContentValues
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.HandlerThread
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.location.Location
+import android.location.LocationManager
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.provider.MediaStore
 import android.content.ContentUris
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraEffect
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.effects.OverlayEffect
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.MediaStoreOutputOptions
@@ -40,6 +57,8 @@ class RecorderService : LifecycleService() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var activeRecording: Recording? = null
     private var isStarting = false
+    private var overlayEffect: OverlayEffect? = null
+    private var overlayThread: HandlerThread? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -132,10 +151,35 @@ class RecorderService : LifecycleService() {
 
                     provider.unbindAll()
 
+                    val useCaseGroup = UseCaseGroup.Builder()
+                        .addUseCase(videoCapture)
+
+                    val burnOverlay = getSharedPreferences("dashcam", MODE_PRIVATE)
+                        .getBoolean("burn_overlay", true)
+                    if (burnOverlay) {
+                        overlayThread = HandlerThread("hieu-video-overlay").apply { start() }
+                        val drawHandler = Handler(overlayThread!!.looper)
+                        overlayEffect = OverlayEffect(
+                            CameraEffect.VIDEO_CAPTURE,
+                            2,
+                            drawHandler
+                        ) { error ->
+                            android.util.Log.e("HieuRecorder", "Video overlay error", error)
+                        }.also { effect ->
+                            effect.setOnDrawListener { frame ->
+                                val canvas = frame.overlayCanvas
+                                canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+                                drawVideoOverlay(canvas, frame.size.width.toFloat(), frame.size.height.toFloat())
+                                true
+                            }
+                        }
+                        useCaseGroup.addEffect(overlayEffect!!)
+                    }
+
                     provider.bindToLifecycle(
                         this,
                         cameraSelector,
-                        videoCapture
+                        useCaseGroup.build()
                     )
 
                     val outputOptions = createOutputOptions()
@@ -184,6 +228,59 @@ class RecorderService : LifecycleService() {
             },
             ContextCompat.getMainExecutor(this)
         )
+    }
+
+    private fun drawVideoOverlay(canvas: Canvas, width: Float, height: Float) {
+        val location = latestLocation()
+        val date = SimpleDateFormat("dd/MM/yyyy  HH:mm:ss", Locale.getDefault()).format(Date())
+        val address = location?.let { loc ->
+            if (Geocoder.isPresent()) {
+                try {
+                    @Suppress("DEPRECATION")
+                    Geocoder(this, Locale.getDefault())
+                        .getFromLocation(loc.latitude, loc.longitude, 1)
+                        ?.firstOrNull()?.getAddressLine(0)
+                } catch (_: Exception) { null }
+            } else null
+        }
+        val position = when {
+            location == null -> "Vi tri: dang lay GPS"
+            !address.isNullOrBlank() -> "Vi tri: $address"
+            else -> String.format(Locale.getDefault(), "GPS: %.5f, %.5f", location.latitude, location.longitude)
+        }
+        val speed = if (location?.hasSpeed() == true)
+            String.format(Locale.getDefault(), "Toc do: %.0f km/h", location.speed * 3.6f)
+        else "Toc do: -- km/h"
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = (height * 0.032f).coerceAtLeast(22f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(3f, 1f, 1f, Color.BLACK)
+        }
+        val lines = listOf("HIEU RECORDER  |  $date", position, speed)
+        val lineHeight = paint.textSize * 1.35f
+        val left = width * 0.025f
+        val bottom = height * 0.045f
+        val maxTextWidth = lines.maxOf { paint.measureText(it) }.coerceAtMost(width * 0.92f)
+        val top = height - bottom - lineHeight * lines.size
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt() }
+        canvas.drawRoundRect(left - 12f, top - 8f, left + maxTextWidth + 16f, height - bottom + 8f, 10f, 10f, background)
+        lines.forEachIndexed { index, line ->
+            canvas.drawText(line, left, top + paint.textSize + index * lineHeight, paint)
+        }
+    }
+
+    private fun latestLocation(): Location? {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return null
+        return try {
+            val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null } }
+                .maxByOrNull { it.time }
+        } catch (_: Exception) { null }
     }
 
     private fun createOutputOptions(): MediaStoreOutputOptions {
@@ -270,6 +367,7 @@ class RecorderService : LifecycleService() {
         activeRecording = null
 
         cameraProvider?.unbindAll()
+        releaseOverlay()
 
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -342,9 +440,17 @@ class RecorderService : LifecycleService() {
         return super.onBind(intent)
     }
 
+    private fun releaseOverlay() {
+        try { overlayEffect?.close() } catch (_: Exception) {}
+        overlayEffect = null
+        overlayThread?.quitSafely()
+        overlayThread = null
+    }
+
     override fun onDestroy() {
         activeRecording?.stop()
         cameraProvider?.unbindAll()
+        releaseOverlay()
         super.onDestroy()
     }
 }
