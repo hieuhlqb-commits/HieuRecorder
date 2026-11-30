@@ -24,7 +24,6 @@ import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.video.Recording
-import java.util.concurrent.Executor
 
 class RecorderService : LifecycleService() {
 
@@ -35,7 +34,12 @@ class RecorderService : LifecycleService() {
         private const val CHANNEL_ID = "hieu_recorder_active"
         private const val NOTIFICATION_ID = 4401
         private const val RETENTION_DAYS = 30L
+
+        // Bitrate video mục tiêu: 600 kbps
         private const val TARGET_BITRATE = 600_000
+
+        // Bitrate âm thanh: 64 kbps
+        private const val TARGET_AUDIO_BITRATE = 64_000
     }
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -62,7 +66,9 @@ class RecorderService : LifecycleService() {
             ACTION_START, null -> {
                 startForeground(
                     NOTIFICATION_ID,
-                    buildNotification("Đang chuẩn bị camera và microphone")
+                    buildNotification(
+                        "Đang chuẩn bị camera và microphone"
+                    )
                 )
 
                 if (!isStarting && activeRecording == null) {
@@ -78,7 +84,8 @@ class RecorderService : LifecycleService() {
         isStarting = true
         cleanOldMedia()
 
-        val providerFuture = ProcessCameraProvider.getInstance(this)
+        val providerFuture =
+            ProcessCameraProvider.getInstance(this)
 
         providerFuture.addListener(
             {
@@ -86,44 +93,57 @@ class RecorderService : LifecycleService() {
                     val provider = providerFuture.get()
                     cameraProvider = provider
 
-                    val selector = CameraSelector.DEFAULT_FRONT_CAMERA
+                    val cameraSelector =
+                        CameraSelector.DEFAULT_FRONT_CAMERA
 
-                    val cameraInfo = selector
+                    val cameraInfo = cameraSelector
                         .filter(provider.availableCameraInfos)
                         .firstOrNull()
                         ?: throw IllegalStateException(
                             "Không tìm thấy camera trước"
                         )
 
-                    val supported =
-                        QualitySelector.getSupportedQualities(cameraInfo)
+                    val supportedQualities =
+                        QualitySelector.getSupportedQualities(
+                            cameraInfo
+                        )
 
-                    if (supported.isEmpty()) {
+                    if (supportedQualities.isEmpty()) {
                         throw IllegalStateException(
-                            "Camera không có chất lượng video được hỗ trợ"
+                            "Camera không hỗ trợ chất lượng video"
                         )
                     }
 
-                    val preferred = when {
-                        Quality.SD in supported -> Quality.SD
-                        Quality.LOWEST in supported -> Quality.LOWEST
-                        Quality.HD in supported -> Quality.HD
-                        else -> supported.first()
+                    val preferredQuality = when {
+                        Quality.SD in supportedQualities ->
+                            Quality.SD
+
+                        Quality.LOWEST in supportedQualities ->
+                            Quality.LOWEST
+
+                        Quality.HD in supportedQualities ->
+                            Quality.HD
+
+                        else ->
+                            supportedQualities.first()
                     }
 
-                    val selectorQuality = QualitySelector.from(
-                        preferred,
+                    val qualitySelector = QualitySelector.from(
+                        preferredQuality,
                         FallbackStrategy.lowerQualityOrHigherThan(
-                            preferred
+                            preferredQuality
                         )
                     )
 
-                    // CameraX 1.4.x:
-                    // Không khởi tạo VideoSpec.Builder,
-                    // AudioSpec.Builder hoặc MediaSpec.Builder.
+                    // Cấu hình Recorder tương thích CameraX 1.4.x
                     val recorder = Recorder.Builder()
-                        .setQualitySelector(selectorQuality)
-                        .setTargetVideoEncodingBitRate(TARGET_BITRATE)
+                        .setQualitySelector(qualitySelector)
+                        .setTargetVideoEncodingBitRate(
+                            TARGET_BITRATE
+                        )
+                        .setTargetAudioEncodingBitRate(
+                            TARGET_AUDIO_BITRATE
+                        )
                         .build()
 
                     val videoCapture =
@@ -133,43 +153,47 @@ class RecorderService : LifecycleService() {
 
                     provider.bindToLifecycle(
                         this,
-                        selector,
+                        cameraSelector,
                         videoCapture
                     )
 
-                    val output = createOutputOptions()
+                    val outputOptions = createOutputOptions()
 
                     activeRecording = recorder
-                        .prepareRecording(this, output)
+                        .prepareRecording(
+                            this,
+                            outputOptions
+                        )
                         .withAudioEnabled()
                         .start(
-                            ContextCompat.getMainExecutor(this),
-                            { event ->
-                                when (event) {
-                                    is VideoRecordEvent.Start -> {
+                            ContextCompat.getMainExecutor(this)
+                        ) { event ->
+
+                            when (event) {
+
+                                is VideoRecordEvent.Start -> {
+                                    updateNotification(
+                                        "ĐANG GHI · Camera trước · SD"
+                                    )
+                                }
+
+                                is VideoRecordEvent.Finalize -> {
+                                    activeRecording = null
+
+                                    if (event.hasError()) {
                                         updateNotification(
-                                            "ĐANG GHI · Camera trước · SD"
+                                            "Ghi lỗi (${event.error})"
+                                        )
+                                    } else {
+                                        updateNotification(
+                                            "Đã lưu video. Chạm Dừng để thoát."
                                         )
                                     }
 
-                                    is VideoRecordEvent.Finalize -> {
-                                        activeRecording = null
-
-                                        if (event.hasError()) {
-                                            updateNotification(
-                                                "Ghi lỗi (${event.error})"
-                                            )
-                                        } else {
-                                            updateNotification(
-                                                "Đã lưu video. Chạm Dừng để thoát."
-                                            )
-                                        }
-
-                                        cleanOldMedia()
-                                    }
+                                    cleanOldMedia()
                                 }
                             }
-                        )
+                        }
 
                 } catch (e: Exception) {
                     updateNotification(
@@ -236,7 +260,7 @@ class RecorderService : LifecycleService() {
             "${MediaStore.Video.Media.RELATIVE_PATH} = ? AND " +
                 "${MediaStore.Video.Media.DATE_ADDED} < ?"
 
-        val args = arrayOf(
+        val selectionArgs = arrayOf(
             "Movies/HieuRecorder/",
             cutoffSeconds.toString()
         )
@@ -245,11 +269,11 @@ class RecorderService : LifecycleService() {
             collection,
             projection,
             selection,
-            args,
+            selectionArgs,
             "${MediaStore.Video.Media.DATE_ADDED} ASC"
         )?.use { cursor ->
 
-            val idCol =
+            val idColumn =
                 cursor.getColumnIndexOrThrow(
                     MediaStore.Video.Media._ID
                 )
@@ -258,12 +282,17 @@ class RecorderService : LifecycleService() {
                 val uri =
                     android.content.ContentUris.withAppendedId(
                         collection,
-                        cursor.getLong(idCol)
+                        cursor.getLong(idColumn)
                     )
 
                 try {
-                    contentResolver.delete(uri, null, null)
+                    contentResolver.delete(
+                        uri,
+                        null,
+                        null
+                    )
                 } catch (_: Exception) {
+                    // Bỏ qua video không thể xóa
                 }
             }
         }
@@ -300,8 +329,10 @@ class RecorderService : LifecycleService() {
         val stopIntent = PendingIntent.getService(
             this,
             2,
-            Intent(this, RecorderService::class.java)
-                .setAction(ACTION_STOP),
+            Intent(
+                this,
+                RecorderService::class.java
+            ).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_IMMUTABLE
         )
@@ -309,7 +340,10 @@ class RecorderService : LifecycleService() {
         val openIntent = PendingIntent.getActivity(
             this,
             1,
-            Intent(this, MainActivity::class.java),
+            Intent(
+                this,
+                MainActivity::class.java
+            ),
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_IMMUTABLE
         )
@@ -333,7 +367,9 @@ class RecorderService : LifecycleService() {
             .build()
     }
 
-    private fun updateNotification(message: String) {
+    private fun updateNotification(
+        message: String
+    ) {
         getSystemService(
             NotificationManager::class.java
         ).notify(
