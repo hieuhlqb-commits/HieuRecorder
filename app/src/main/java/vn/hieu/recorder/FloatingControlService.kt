@@ -53,7 +53,9 @@ class FloatingControlService : Service() {
         wm.addView(layout, params)
         handler.post(refresh)
     }
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    private fun getSpeed(): String {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun getSpeed(): String {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "chưa cấp quyền"
         return try {
             val lm = getSystemService(LOCATION_SERVICE) as LocationManager
