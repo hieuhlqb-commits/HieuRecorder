@@ -11,7 +11,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.VideoView
-import android.widget.MediaController
+import android.widget.MediaController\nimport android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -43,7 +43,14 @@ class PlayerActivity : Activity() {
         frame.addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(frame)
         val uri = intent.data ?: Uri.parse(intent.getStringExtra("video_uri") ?: return)
-        video?.setMediaController(MediaController(this)); video?.setVideoURI(uri); video?.start()
+        val controller = MediaController(this)
+        video?.setMediaController(controller)
+        video?.setOnPreparedListener { player -> controller.setAnchorView(video); player.start() }
+        video?.setOnErrorListener { _, what, extra ->
+            Toast.makeText(this, "Không phát được video ($what/$extra). Thử mở bằng Bộ sưu tập.", Toast.LENGTH_LONG).show()
+            true
+        }
+        video?.setVideoURI(uri)
         refreshOverlay()
     }
     private fun refreshOverlay() {
