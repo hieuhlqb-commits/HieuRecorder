@@ -6,7 +6,6 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.net.Uri
 import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -40,15 +39,18 @@ class PlayerActivity : Activity() {
         player = ExoPlayer.Builder(this).build().also { playerView.player = it }
         overlay = TextView(this).apply {
             setTextColor(android.graphics.Color.WHITE)
-            textSize = 16f
+            textSize = 15f
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             gravity = Gravity.START
-            setPadding(18, 10, 18, 18)
+            setPadding(16, 8, 16, 8)
             includeFontPadding = false
         }
-        frame.addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        val overlayParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START).apply {
+            topMargin = (42 * resources.displayMetrics.density).toInt()
+        }
+        frame.addView(overlay, overlayParams)
         setContentView(frame)
         val uri = intent.data ?: Uri.parse(intent.getStringExtra("video_uri") ?: return)
         player?.apply {
