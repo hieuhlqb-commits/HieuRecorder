@@ -252,10 +252,14 @@ class RecorderService : LifecycleService() {
                     cursor.getLong(idColumn)
                 )
 
-                try {
-                    contentResolver.delete(uri, null, null)
-                } catch (_: Exception) {
-                    // Bỏ qua video không xóa được
+                val protected = getSharedPreferences("protected_videos", MODE_PRIVATE)
+                    .getBoolean(uri.toString(), false)
+                if (!protected) {
+                    try {
+                        contentResolver.delete(uri, null, null)
+                    } catch (_: Exception) {
+                        // Bỏ qua video không xóa được
+                    }
                 }
             }
         }
