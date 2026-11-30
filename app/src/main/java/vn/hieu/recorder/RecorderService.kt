@@ -59,6 +59,10 @@ class RecorderService : LifecycleService() {
     private var isStarting = false
     private var overlayEffect: OverlayEffect? = null
     private var overlayThread: HandlerThread? = null
+    @Volatile private var cachedAddress: String? = null
+    @Volatile private var lastGeocodeAt = 0L
+    @Volatile private var lastGeocodeLat = 0.0
+    @Volatile private var lastGeocodeLon = 0.0
 
     override fun onCreate() {
         super.onCreate()
@@ -233,16 +237,7 @@ class RecorderService : LifecycleService() {
     private fun drawVideoOverlay(canvas: Canvas, width: Float, height: Float) {
         val location = latestLocation()
         val date = SimpleDateFormat("dd/MM/yyyy  HH:mm:ss", Locale.getDefault()).format(Date())
-        val address = location?.let { loc ->
-            if (Geocoder.isPresent()) {
-                try {
-                    @Suppress("DEPRECATION")
-                    Geocoder(this, Locale.getDefault())
-                        .getFromLocation(loc.latitude, loc.longitude, 1)
-                        ?.firstOrNull()?.getAddressLine(0)
-                } catch (_: Exception) { null }
-            } else null
-        }
+        val address = location?.let { loc -> cachedStreetAddress(loc) }
         val position = when {
             location == null -> "Vi tri: dang lay GPS"
             !address.isNullOrBlank() -> "Vi tri: $address"
@@ -269,6 +264,28 @@ class RecorderService : LifecycleService() {
         lines.forEachIndexed { index, line ->
             canvas.drawText(line, left, top + paint.textSize + index * lineHeight, paint)
         }
+    }
+
+    private fun cachedStreetAddress(location: Location): String? {
+        val now = System.currentTimeMillis()
+        val moved = FloatArray(1)
+        Location.distanceBetween(lastGeocodeLat, lastGeocodeLon, location.latitude, location.longitude, moved)
+        if (now - lastGeocodeAt > 30_000L || moved[0] > 100f) {
+            lastGeocodeAt = now
+            lastGeocodeLat = location.latitude
+            lastGeocodeLon = location.longitude
+            if (Geocoder.isPresent()) {
+                try {
+                    @Suppress("DEPRECATION")
+                    cachedAddress = Geocoder(this, Locale.getDefault())
+                        .getFromLocation(location.latitude, location.longitude, 1)
+                        ?.firstOrNull()?.getAddressLine(0)
+                } catch (_: Exception) {
+                    cachedAddress = null
+                }
+            }
+        }
+        return cachedAddress
     }
 
     private fun latestLocation(): Location? {
