@@ -128,7 +128,7 @@ class MainActivity : Activity() {
             setOnClickListener { selected.clear(); showVideos() }
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         actions.addView(Button(this).apply {
-            text = "XÓA ĐÃ CHỌN"; textSize = 11f; setPadding(2, 0, 2, 0)
+            text = "XÓA"; textSize = 10f; minHeight = 0; minimumHeight = 0; setPadding(1, 0, 1, 0)
             setOnClickListener { confirmDelete() }
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         root.addView(actions)
