@@ -10,8 +10,10 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
-import android.widget.VideoView
-import android.widget.MediaController
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
@@ -21,7 +23,7 @@ import java.util.Date
 import java.util.Locale
 
 class PlayerActivity : Activity() {
-    private var video: VideoView? = null
+    private var player: ExoPlayer? = null
     private lateinit var overlay: TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,8 +31,13 @@ class PlayerActivity : Activity() {
         window.statusBarColor = android.graphics.Color.BLACK
         window.navigationBarColor = android.graphics.Color.BLACK
         val frame = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        video = VideoView(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        frame.addView(video, FrameLayout.LayoutParams(-1, -1))
+        val playerView = PlayerView(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            useController = true
+            keepScreenOn = true
+        }
+        frame.addView(playerView, FrameLayout.LayoutParams(-1, -1))
+        player = ExoPlayer.Builder(this).build().also { playerView.player = it }
         overlay = TextView(this).apply {
             setTextColor(android.graphics.Color.WHITE)
             textSize = 16f
@@ -44,14 +51,16 @@ class PlayerActivity : Activity() {
         frame.addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(frame)
         val uri = intent.data ?: Uri.parse(intent.getStringExtra("video_uri") ?: return)
-        val controller = MediaController(this)
-        video?.setMediaController(controller)
-        video?.setOnPreparedListener { player -> controller.setAnchorView(video); player.start() }
-        video?.setOnErrorListener { _, what, extra ->
-            Toast.makeText(this, "Không phát được video ($what/$extra). Thử mở bằng Bộ sưu tập.", Toast.LENGTH_LONG).show()
-            true
+        player?.apply {
+            setMediaItem(MediaItem.fromUri(uri))
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    Toast.makeText(this@PlayerActivity, "Không phát được video: ${error.errorCodeName}", Toast.LENGTH_LONG).show()
+                }
+            })
+            prepare()
+            playWhenReady = true
         }
-        video?.setVideoURI(uri)
         refreshOverlay()
     }
     private fun refreshOverlay() {
@@ -65,5 +74,5 @@ class PlayerActivity : Activity() {
         overlay.text = "${stamp}\n${address ?: "Chưa có vị trí GPS"}\nTỐC ĐỘ GPS  $speed"
         overlay.postDelayed({ if (!isFinishing) refreshOverlay() },1000)
     }
-    override fun onDestroy() { video?.stopPlayback(); super.onDestroy() }
+    override fun onDestroy() { player?.release(); player = null; super.onDestroy() }
 }
