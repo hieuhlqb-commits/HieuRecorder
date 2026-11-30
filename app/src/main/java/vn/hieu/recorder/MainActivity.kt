@@ -120,8 +120,18 @@ class MainActivity : Activity() {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 12, 8, 12) }
                 val check = CheckBox(this).apply { text = "$name\n$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Có thể xóa"}"; isChecked = selected.contains(key); isEnabled = !locked; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(key) else selected.remove(key) } }
                 row.addView(check)
-                row.addView(Button(this).apply { text = "▶  XEM LẠI VIDEO"; setOnClickListener { startActivity(Intent(this@MainActivity, PlayerActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } })
-                row.addView(Button(this).apply { text = if (locked) "🔓  MỞ KHÓA" else "🔒  KHÓA VIDEO"; setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() } })
+                val rowActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                rowActions.addView(Button(this@MainActivity).apply {
+                    text = "▶ XEM"
+                    textSize = 13f
+                    setOnClickListener { startActivity(Intent(this@MainActivity, PlayerActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                rowActions.addView(Button(this@MainActivity).apply {
+                    text = if (locked) "🔓 MỞ KHÓA" else "🔒 KHÓA"
+                    textSize = 13f
+                    setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f))
+                row.addView(rowActions)
                 root.addView(row)
                 root.addView(View(this).apply { setBackgroundColor(0xFFDDDDDD.toInt()) }, LinearLayout.LayoutParams(-1, 1))
             }
@@ -129,7 +139,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun confirmDelete() {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    private fun confirmDelete() {
         val targets = selected.filter { !prefs.getBoolean(it, false) }.toList()
         if (targets.isEmpty()) { Toast.makeText(this, "Chưa chọn video có thể xóa.", Toast.LENGTH_SHORT).show(); return }
         AlertDialog.Builder(this).setTitle("Xác nhận xóa")
