@@ -35,25 +35,25 @@ class FloatingControlService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 8, 10, 8)
+            setPadding(5, 4, 5, 4)
             setBackgroundColor(0xDD202124.toInt())
         }
-        val header = TextView(this).apply { text = "HIEU RECORDER  ⋮"; setTextColor(-1); textSize = 12f; gravity = Gravity.CENTER }
+        val header = TextView(this).apply { text = "HIEU RECORDER  ⋮"; setTextColor(-1); textSize = 9f; gravity = Gravity.CENTER }
         layout.addView(header)
-        val speed = TextView(this).apply { tag = "speed"; text = "GPS  —"; setTextColor(-1); textSize = 14f; gravity = Gravity.CENTER; setPadding(4,6,4,6) }
+        val speed = TextView(this).apply { tag = "speed"; text = "GPS  —"; setTextColor(-1); textSize = 10f; gravity = Gravity.CENTER; setPadding(2,3,2,3) }
         layout.addView(speed)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this@FloatingControlService).apply { text = "● GHI"; textSize = 11f; setOnClickListener { ContextCompat.startForegroundService(this@FloatingControlService, Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_START)) } }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(Button(this@FloatingControlService).apply { text = "● GHI"; textSize = 8f; minHeight = 0; minimumHeight = 0; setPadding(3,0,3,0); setOnClickListener { ContextCompat.startForegroundService(this@FloatingControlService, Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_START)) } }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(Button(this@FloatingControlService).apply { text = "■ DỪNG"; textSize = 11f; setOnClickListener { startService(Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(Button(this@FloatingControlService).apply { text = "×"; textSize = 11f; setOnClickListener { stopSelf() } }, LinearLayout.LayoutParams(-2, -2))
         layout.addView(row)
         panel = layout
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 12; y = 120 }
+        val params = WindowManager.LayoutParams(dp(180), WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 12; y = 120 }
         wm.addView(layout, params)
         handler.post(refresh)
     }
-    private fun getSpeed(): String {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n\n    private fun getSpeed(): String {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "chưa cấp quyền"
         return try {
             val lm = getSystemService(LOCATION_SERVICE) as LocationManager
