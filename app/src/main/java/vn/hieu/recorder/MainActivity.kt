@@ -2,17 +2,18 @@ package vn.hieu.recorder
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.view.Gravity
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.Toast
+import android.view.View
+import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
@@ -22,62 +23,83 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
+    private lateinit var locationText: TextView
     private val requestCode = 71
+    private val locationCode = 72
     private val prefs by lazy { getSharedPreferences("protected_videos", MODE_PRIVATE) }
+    private val selected = linkedSetOf<String>()
+    private val videoUris = linkedMapOf<String, Uri>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(28, 32, 28, 24)
-        }
-        status = TextView(this).apply {
-            text = "HIEU RECORDER  •  CAMERA HÀNH TRÌNH"
-            textSize = 20f
-            setPadding(0, 0, 0, 20)
-        }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
+        status = TextView(this).apply { text = "HIEU RECORDER  •  CAMERA HÀNH TRÌNH"; textSize = 22f; setPadding(0,0,0,12) }
         root.addView(status)
-        root.addView(Button(this).apply {
-            text = "●  BẮT ĐẦU GHI"
-            setOnClickListener { requestAndStart() }
-        })
-        root.addView(Button(this).apply {
-            text = "■  DỪNG GHI"
-            setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) }
-        })
-        root.addView(Button(this).apply {
-            text = "LÀM MỚI DANH SÁCH VIDEO"
-            setOnClickListener { showVideos() }
-        })
-        setContentView(root)
+        locationText = TextView(this).apply { textSize = 15f; text = "Đang lấy thời gian và vị trí…"; setPadding(0,0,0,16) }
+        root.addView(locationText)
+        root.addView(Button(this).apply { text = "● BẮT ĐẦU GHI"; setOnClickListener { requestAndStart() } })
+        root.addView(Button(this).apply { text = "■ DỪNG GHI"; setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } })
+        root.addView(Button(this).apply { text = "LÀM MỚI"; setOnClickListener { showVideos() } })
+        setContentView(ScrollView(this).apply { addView(root) })
+        updateLocation()
         showVideos()
     }
 
-    override fun onResume() { super.onResume(); if (::root.isInitialized) showVideos() }
+    override fun onResume() { super.onResume(); if (::root.isInitialized) { updateLocation(); showVideos() } }
 
     private fun requestAndStart() {
         val permissions = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
         val missing = permissions.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
-        else startRecordingService()
+        if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode) else startRecordingService()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == this.requestCode && grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startRecordingService()
+        else if (requestCode == locationCode) updateLocation()
         else status.text = "Cần cấp quyền camera và microphone để ghi."
     }
 
     private fun startRecordingService() {
         ContextCompat.startForegroundService(this, Intent(this, RecorderService::class.java).setAction(RecorderService.ACTION_START))
-        status.text = "Đang yêu cầu khởi động ghi…"
+        status.text = "Đang ghi hoặc khởi động camera…"
+    }
+
+    private fun updateLocation() {
+        locationText.text = "Thời gian: " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date()) + "\nVị trí: đang lấy dữ liệu GPS…"
+        val fine = Manifest.permission.ACCESS_FINE_LOCATION
+        val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+        if (ContextCompat.checkSelfPermission(this, fine) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, coarse) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(fine, coarse), locationCode)
+            return
+        }
+        try {
+            val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+            val loc: Location? = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .mapNotNull { provider -> try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null } }
+                .maxByOrNull { it.time }
+            if (loc == null) { locationText.text = locationText.text.toString().replace("đang lấy dữ liệu GPS…", "chưa có tín hiệu GPS"); return }
+            val speed = if (loc.hasSpeed()) String.format(Locale.getDefault(), "%.0f km/h", loc.speed * 3.6f) else "—"
+            val address = if (Geocoder.isPresent()) {
+                try { @Suppress("DEPRECATION") Geocoder(this, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.getAddressLine(0) } catch (_: Exception) { null }
+            } else null
+            locationText.text = "Thời gian: " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date()) +
+                "\nVị trí: " + (address ?: String.format(Locale.getDefault(), "%.5f, %.5f", loc.latitude, loc.longitude)) + "\nTốc độ GPS: $speed"
+        } catch (_: Exception) { locationText.text = "Không lấy được vị trí. Kiểm tra GPS/quyền vị trí." }
     }
 
     private fun showVideos() {
-        while (root.childCount > 4) root.removeViewAt(4)
-        val title = TextView(this).apply { text = "\nVIDEO ĐÃ LƯU"; textSize = 18f }
-        root.addView(title)
+        while (root.childCount > 5) root.removeViewAt(5)
+        videoUris.clear()
+        val heading = TextView(this).apply { text = "\nVIDEO ĐÃ LƯU"; textSize = 19f }
+        root.addView(heading)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(Button(this).apply { text = "CHỌN TẤT CẢ"; setOnClickListener { selected.clear(); selected.addAll(videoUris.keys); showVideos() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(Button(this).apply { text = "BỎ CHỌN"; setOnClickListener { selected.clear(); showVideos() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(Button(this).apply { text = "XÓA ĐÃ CHỌN"; setOnClickListener { confirmDelete() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(actions)
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DATE_ADDED)
         val selection = if (Build.VERSION.SDK_INT >= 29) "${MediaStore.Video.Media.RELATIVE_PATH} = ?" else null
@@ -91,27 +113,34 @@ class MainActivity : Activity() {
                 count++
                 val uri = Uri.withAppendedPath(collection, c.getLong(idCol).toString())
                 val key = uri.toString()
+                videoUris[key] = uri
                 val locked = prefs.getBoolean(key, false)
                 val name = c.getString(nameCol) ?: "Video"
-                val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(c.getLong(dateCol) * 1000))
-                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 12, 0, 12) }
-                row.addView(TextView(this).apply { text = "$name\n$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Chưa khóa"}" })
+                val date = SimpleDateFormat("dd/MM/yyyy  HH:mm:ss", Locale.getDefault()).format(Date(c.getLong(dateCol) * 1000))
+                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 12, 8, 12) }
+                val check = CheckBox(this).apply { text = "$name\n$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Có thể xóa"}"; isChecked = selected.contains(key); isEnabled = !locked; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(key) else selected.remove(key) } }
+                row.addView(check)
                 row.addView(Button(this).apply { text = "▶ XEM LẠI"; setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } })
-                row.addView(Button(this).apply {
-                    text = if (locked) "MỞ KHÓA VIDEO" else "🔒 KHÓA VIDEO"
-                    setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() }
-                })
-                row.addView(Button(this).apply {
-                    text = "XÓA VIDEO"
-                    isEnabled = !locked
-                    setOnClickListener {
-                        try { contentResolver.delete(uri, null, null); prefs.edit().remove(key).apply(); showVideos() }
-                        catch (_: Exception) { Toast.makeText(this@MainActivity, "Không xóa được video", Toast.LENGTH_SHORT).show() }
-                    }
-                })
+                row.addView(Button(this).apply { text = if (locked) "MỞ KHÓA" else "🔒 KHÓA"; setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() } })
                 root.addView(row)
+                root.addView(View(this).apply { setBackgroundColor(0xFFDDDDDD.toInt()) }, LinearLayout.LayoutParams(-1, 1))
             }
             if (count == 0) root.addView(TextView(this).apply { text = "Chưa có video nào." })
         }
+    }
+
+    private fun confirmDelete() {
+        val targets = selected.filter { !prefs.getBoolean(it, false) }.toList()
+        if (targets.isEmpty()) { Toast.makeText(this, "Chưa chọn video có thể xóa.", Toast.LENGTH_SHORT).show(); return }
+        AlertDialog.Builder(this).setTitle("Xác nhận xóa")
+            .setMessage("Xóa ${targets.size} video đã chọn? Video khóa sẽ được giữ lại.")
+            .setNegativeButton("HỦY", null)
+            .setPositiveButton("XÓA") { _, _ ->
+                var deleted = 0
+                targets.forEach { key -> try { if (contentResolver.delete(Uri.parse(key), null, null) > 0) deleted++; prefs.edit().remove(key).apply() } catch (_: Exception) {} }
+                selected.clear()
+                Toast.makeText(this, "Đã xóa $deleted video.", Toast.LENGTH_SHORT).show()
+                showVideos()
+            }.show()
     }
 }
