@@ -32,14 +32,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 48, 24, 24) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 64, 16, 20) }
         status = TextView(this).apply { text = "HIEU RECORDER  •  CAMERA HÀNH TRÌNH"; textSize = 22f; setPadding(0,0,0,12) }
         root.addView(status)
         locationText = TextView(this).apply { textSize = 15f; text = "Đang lấy thời gian và vị trí…"; setPadding(0,0,0,16) }
         root.addView(locationText)
         root.addView(Button(this).apply { text = "⏺  BẮT ĐẦU GHI"; setOnClickListener { requestAndStart() } })
         root.addView(Button(this).apply { text = "⏹  DỪNG GHI"; setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } })
-        root.addView(Button(this).apply { text = "↻  LÀM MỚI"; setOnClickListener { showVideos() } })
+        root.addView(Button(this).apply { text = "↻  LÀM MỚI"; setOnClickListener { showVideos() } })\n        root.addView(Button(this).apply { text = "▣  CỬA SỔ NỔI GPS / GHI"; setOnClickListener { openFloatingControls() } })
         setContentView(ScrollView(this).apply { addView(root) })
         updateLocation()
         showVideos()
@@ -91,14 +91,14 @@ class MainActivity : Activity() {
     }
 
     private fun showVideos() {
-        while (root.childCount > 5) root.removeViewAt(5)
+        while (root.childCount > 6) root.removeViewAt(6)
         videoUris.clear()
         val heading = TextView(this).apply { text = "\nVIDEO ĐÃ LƯU"; textSize = 19f }
         root.addView(heading)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(Button(this).apply { text = "CHỌN TẤT CẢ"; setOnClickListener { selected.clear(); selected.addAll(videoUris.keys); showVideos() } }, LinearLayout.LayoutParams(0, -2, 1f))
-        actions.addView(Button(this).apply { text = "BỎ CHỌN"; setOnClickListener { selected.clear(); showVideos() } }, LinearLayout.LayoutParams(0, -2, 1f))
-        actions.addView(Button(this).apply { text = "XÓA ĐÃ CHỌN"; setOnClickListener { confirmDelete() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(Button(this).apply { text = "CHỌN TẤT CẢ"; textSize = 11f; minHeight = dp(40); setPadding(2,0,2,0); setOnClickListener { selected.clear(); selected.addAll(videoUris.keys); showVideos() } }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        actions.addView(Button(this).apply { text = "BỎ CHỌN"; textSize = 11f; minHeight = dp(40); setPadding(2,0,2,0); setOnClickListener { selected.clear(); showVideos() } }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        actions.addView(Button(this).apply { text = "XÓA ĐÃ CHỌN"; textSize = 11f; minHeight = dp(40); setPadding(2,0,2,0); setOnClickListener { confirmDelete() } }, LinearLayout.LayoutParams(0, dp(42), 1f))
         root.addView(actions)
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DATE_ADDED)
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun openFloatingControls() {\n        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {\n            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))\n            Toast.makeText(this, "Cho phép Hieu Recorder hiển thị trên ứng dụng khác, rồi bấm nút này lần nữa.", Toast.LENGTH_LONG).show()\n            return\n        }\n        startService(Intent(this, FloatingControlService::class.java))\n    }\n\n    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun confirmDelete() {
         val targets = selected.filter { !prefs.getBoolean(it, false) }.toList()
