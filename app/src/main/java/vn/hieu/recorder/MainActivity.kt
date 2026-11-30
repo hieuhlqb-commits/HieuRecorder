@@ -70,7 +70,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateLocation() {
-        locationText.text = "Thời gian: " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date()) + "\nVị trí: đang lấy dữ liệu GPS…"
+        locationText.text = "Thời gian: " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date()) + "
+Vị trí: đang lấy dữ liệu GPS…"
         val fine = Manifest.permission.ACCESS_FINE_LOCATION
         val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
         if (ContextCompat.checkSelfPermission(this, fine) != PackageManager.PERMISSION_GRANTED &&
@@ -89,14 +90,17 @@ class MainActivity : Activity() {
                 try { @Suppress("DEPRECATION") Geocoder(this, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.getAddressLine(0) } catch (_: Exception) { null }
             } else null
             locationText.text = "Thời gian: " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date()) +
-                "\nVị trí: " + (address ?: String.format(Locale.getDefault(), "%.5f, %.5f", loc.latitude, loc.longitude)) + "\nTốc độ GPS: $speed"
+                "
+Vị trí: " + (address ?: String.format(Locale.getDefault(), "%.5f, %.5f", loc.latitude, loc.longitude)) + "
+Tốc độ GPS: $speed"
         } catch (_: Exception) { locationText.text = "Không lấy được vị trí. Kiểm tra GPS/quyền vị trí." }
     }
 
     private fun showVideos() {
         while (root.childCount > 6) root.removeViewAt(6)
         videoUris.clear()
-        val heading = TextView(this).apply { text = "\nVIDEO ĐÃ LƯU"; textSize = 19f }
+        val heading = TextView(this).apply { text = "
+VIDEO ĐÃ LƯU"; textSize = 19f }
         root.addView(heading)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(Button(this).apply { text = "CHỌN TẤT CẢ"; textSize = 11f; minHeight = dp(40); setPadding(2,0,2,0); setOnClickListener { selected.clear(); selected.addAll(videoUris.keys); showVideos() } }, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -121,7 +125,8 @@ class MainActivity : Activity() {
                 val name = c.getString(nameCol) ?: "Video"
                 val date = SimpleDateFormat("dd/MM/yyyy  HH:mm:ss", Locale.getDefault()).format(Date(c.getLong(dateCol) * 1000))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 12, 8, 12) }
-                val check = CheckBox(this).apply { text = "$name\n$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Có thể xóa"}"; isChecked = selected.contains(key); isEnabled = !locked; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(key) else selected.remove(key) } }
+                val check = CheckBox(this).apply { text = "$name
+$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Có thể xóa"}"; isChecked = selected.contains(key); isEnabled = !locked; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(key) else selected.remove(key) } }
                 row.addView(check)
                 val rowActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 rowActions.addView(Button(this@MainActivity).apply {
@@ -143,7 +148,11 @@ class MainActivity : Activity() {
     }
 
     private fun openFloatingControls() {
-        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {\n            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))\n            Toast.makeText(this, "Cho phép Hieu Recorder hiển thị trên ứng dụng khác, rồi bấm nút này lần nữa.", Toast.LENGTH_LONG).show()\n            return\n        }
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            Toast.makeText(this, "Cho phép Hieu Recorder hiển thị trên ứng dụng khác, rồi bấm nút này lần nữa.", Toast.LENGTH_LONG).show()
+            return
+        }
         startService(Intent(this, FloatingControlService::class.java))
     }
 
