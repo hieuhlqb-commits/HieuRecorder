@@ -32,14 +32,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 48, 24, 24) }
         status = TextView(this).apply { text = "HIEU RECORDER  •  CAMERA HÀNH TRÌNH"; textSize = 22f; setPadding(0,0,0,12) }
         root.addView(status)
         locationText = TextView(this).apply { textSize = 15f; text = "Đang lấy thời gian và vị trí…"; setPadding(0,0,0,16) }
         root.addView(locationText)
-        root.addView(Button(this).apply { text = "● BẮT ĐẦU GHI"; setOnClickListener { requestAndStart() } })
-        root.addView(Button(this).apply { text = "■ DỪNG GHI"; setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } })
-        root.addView(Button(this).apply { text = "LÀM MỚI"; setOnClickListener { showVideos() } })
+        root.addView(Button(this).apply { text = "⏺  BẮT ĐẦU GHI"; setOnClickListener { requestAndStart() } })
+        root.addView(Button(this).apply { text = "⏹  DỪNG GHI"; setOnClickListener { startService(Intent(this@MainActivity, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } })
+        root.addView(Button(this).apply { text = "↻  LÀM MỚI"; setOnClickListener { showVideos() } })
         setContentView(ScrollView(this).apply { addView(root) })
         updateLocation()
         showVideos()
@@ -120,8 +120,8 @@ class MainActivity : Activity() {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 12, 8, 12) }
                 val check = CheckBox(this).apply { text = "$name\n$date  •  ${if (locked) "🔒 ĐÃ KHÓA" else "Có thể xóa"}"; isChecked = selected.contains(key); isEnabled = !locked; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(key) else selected.remove(key) } }
                 row.addView(check)
-                row.addView(Button(this).apply { text = "▶ XEM LẠI"; setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } })
-                row.addView(Button(this).apply { text = if (locked) "MỞ KHÓA" else "🔒 KHÓA"; setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() } })
+                row.addView(Button(this).apply { text = "▶  XEM LẠI VIDEO"; setOnClickListener { startActivity(Intent(this@MainActivity, PlayerActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } })
+                row.addView(Button(this).apply { text = if (locked) "🔓  MỞ KHÓA" else "🔒  KHÓA VIDEO"; setOnClickListener { prefs.edit().putBoolean(key, !locked).apply(); showVideos() } })
                 root.addView(row)
                 root.addView(View(this).apply { setBackgroundColor(0xFFDDDDDD.toInt()) }, LinearLayout.LayoutParams(-1, 1))
             }
