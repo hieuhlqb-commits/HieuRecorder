@@ -56,6 +56,20 @@ class MainActivity : Activity() {
             text = "▣ CỬA SỔ NỔI GPS / GHI"
             setOnClickListener { openFloatingControls() }
         })
+        val overlayToggle = Button(this)
+        fun refreshOverlayButton() {
+            val enabled = getSharedPreferences("dashcam", MODE_PRIVATE).getBoolean("burn_overlay", true)
+            overlayToggle.text = if (enabled) "CHÈN NGÀY GIỜ + GPS VÀO VIDEO: ĐANG BẬT" else "CHÈN NGÀY GIỜ + GPS VÀO VIDEO: ĐANG TẮT"
+        }
+        overlayToggle.setOnClickListener {
+            val store = getSharedPreferences("dashcam", MODE_PRIVATE)
+            val enabled = !store.getBoolean("burn_overlay", true)
+            store.edit().putBoolean("burn_overlay", enabled).apply()
+            refreshOverlayButton()
+            Toast.makeText(this, if (enabled) "Đã bật chèn nội dung vào video mới." else "Đã tắt chèn nội dung vào video mới.", Toast.LENGTH_LONG).show()
+        }
+        refreshOverlayButton()
+        root.addView(overlayToggle)
         setContentView(ScrollView(this).apply { addView(root) })
         updateLocation()
         showVideos()
