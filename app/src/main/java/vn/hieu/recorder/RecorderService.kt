@@ -186,7 +186,7 @@ class RecorderService : LifecycleService() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun createOutputOptions(): OutputOptions {
+    private fun createOutputOptions(): MediaStoreOutputOptions {): OutputOptions {
         val values = ContentValues().apply {
             put(
                 MediaStore.Video.Media.DISPLAY_NAME,
