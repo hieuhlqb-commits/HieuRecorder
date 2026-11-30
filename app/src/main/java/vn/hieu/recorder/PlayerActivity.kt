@@ -11,7 +11,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.VideoView
-import android.widget.MediaController\nimport android.widget.Toast
+import android.widget.MediaController
+import android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
