@@ -239,7 +239,7 @@ class RecorderService : LifecycleService() {
         val date = SimpleDateFormat("dd/MM/yyyy  HH:mm:ss", Locale.getDefault()).format(Date())
         val address = location?.let { loc -> cachedStreetAddress(loc) }
         val position = when {
-            location == null -> "Vi tri: dang lay GPS"
+            location == null -> "GPS: dang lay vi tri"
             !address.isNullOrBlank() -> "Vi tri: $address"
             else -> String.format(Locale.getDefault(), "GPS: %.5f, %.5f", location.latitude, location.longitude)
         }
@@ -247,22 +247,26 @@ class RecorderService : LifecycleService() {
             String.format(Locale.getDefault(), "Toc do: %.0f km/h", location.speed * 3.6f)
         else "Toc do: -- km/h"
 
+        // Dat thong tin sat mep tren khung hinh, chu nho va khong ve nen.
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = (height * 0.032f).coerceAtLeast(22f)
+            textSize = (height * 0.019f).coerceIn(12f, 22f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(3f, 1f, 1f, Color.BLACK)
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
         }
         val lines = listOf("HIEU RECORDER  |  $date", position, speed)
-        val lineHeight = paint.textSize * 1.35f
+        val lineHeight = paint.textSize * 1.28f
         val left = width * 0.025f
-        val bottom = height * 0.045f
-        val maxTextWidth = lines.maxOf { paint.measureText(it) }.coerceAtMost(width * 0.92f)
-        val top = height - bottom - lineHeight * lines.size
-        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt() }
-        canvas.drawRoundRect(left - 12f, top - 8f, left + maxTextWidth + 16f, height - bottom + 8f, 10f, 10f, background)
+        val top = height * 0.025f
         lines.forEachIndexed { index, line ->
-            canvas.drawText(line, left, top + paint.textSize + index * lineHeight, paint)
+            val safeLine = if (paint.measureText(line) > width * 0.94f) {
+                var shortened = line
+                while (shortened.length > 8 && paint.measureText("$shortened…") > width * 0.94f) {
+                    shortened = shortened.dropLast(1)
+                }
+                "$shortened…"
+            } else line
+            canvas.drawText(safeLine, left, top + paint.textSize + index * lineHeight, paint)
         }
     }
 
