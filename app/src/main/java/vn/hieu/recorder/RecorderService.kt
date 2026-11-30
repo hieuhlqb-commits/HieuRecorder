@@ -1,3 +1,4 @@
+
 package vn.hieu.recorder
 
 import android.app.Notification
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.provider.MediaStore
+import android.content.ContentUris
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -16,7 +18,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.MediaStoreOutputOptions
-import androidx.camera.video.OutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -77,109 +78,78 @@ class RecorderService : LifecycleService() {
         val providerFuture =
             ProcessCameraProvider.getInstance(this)
 
-        providerFuture.addListener({
-            try {
-                val provider = providerFuture.get()
-                cameraProvider = provider
+        providerFuture.addListener(
+            {
+                try {
+                    val provider = providerFuture.get()
+                    cameraProvider = provider
 
-                val cameraSelector =
-                    CameraSelector.DEFAULT_FRONT_CAMERA
+                    val cameraSelector =
+                        CameraSelector.DEFAULT_FRONT_CAMERA
 
-                val cameraInfo = cameraSelector
-                    .filter(provider.availableCameraInfos)
-                    .firstOrNull()
-                    ?: throw IllegalStateException(
-                        "Không tìm thấy camera trước"
-                    )
-
-                val supportedQualities =
-                    QualitySelector.getSupportedQualities(cameraInfo)
-
-                if (supportedQualities.isEmpty()) {
-                    throw IllegalStateException(
-                        "Camera không hỗ trợ video"
-                    )
-                }
-
-                val preferredQuality = when {
-                    Quality.SD in supportedQualities ->
-                        Quality.SD
-
-                    Quality.LOWEST in supportedQualities ->
-                        Quality.LOWEST
-
-                    else -> supportedQualities.first()
-                }
-
-                val qualitySelector = QualitySelector.from(
-                    preferredQuality,
-                    FallbackStrategy.lowerQualityOrHigherThan(
-                        preferredQuality
-                    )
-                )
-
-                val recorder = Recorder.Builder()
-                    .setQualitySelector(qualitySelector)
-                    .setTargetVideoEncodingBitRate(
-                        TARGET_BITRATE
-                    )
-                    .build()
-
-                val videoCapture =
-                    VideoCapture.withOutput(recorder)
-
-                provider.unbindAll()
-
-                provider.bindToLifecycle(
-                    this,
-                    cameraSelector,
-                    videoCapture
-                )
-
-                val outputOptions = createOutputOptions()
-
-                
-activeRecording = recorder
-    .prepareRecording(this, outputOptions)
-    .withAudioEnabled()
-    .start(
-        ContextCompat.getMainExecutor(this),
-        { event: VideoRecordEvent ->
-            when (event) {
-                is VideoRecordEvent.Start -> {
-                    updateNotification(
-                        "ĐANG GHI · Camera trước · SD"
-                    )
-                }
-
-                is VideoRecordEvent.Finalize -> {
-                    activeRecording = null
-
-                    if (event.hasError()) {
-                        updateNotification(
-                            "Ghi lỗi (${event.error})"
+                    val cameraInfo = cameraSelector
+                        .filter(provider.availableCameraInfos)
+                        .firstOrNull()
+                        ?: throw IllegalStateException(
+                            "Không tìm thấy camera trước"
                         )
-                    } else {
-                        updateNotification(
-                            "Đã lưu video. Chạm Dừng để thoát."
+
+                    val supportedQualities =
+                        QualitySelector.getSupportedQualities(cameraInfo)
+
+                    if (supportedQualities.isEmpty()) {
+                        throw IllegalStateException(
+                            "Camera không hỗ trợ video"
                         )
                     }
 
-                    cleanOldMedia()
-                }
-            }
-        }
-    )
+                    val preferredQuality = when {
+                        Quality.SD in supportedQualities ->
+                            Quality.SD
 
-                        ContextCompat.getMainExecutor(this),
-                        object : androidx.camera.video.RecordEventListener {
-                            override fun onEvent(
-                                event: VideoRecordEvent
-                            ) {
+                        Quality.LOWEST in supportedQualities ->
+                            Quality.LOWEST
+
+                        else -> supportedQualities.first()
+                    }
+
+                    val qualitySelector = QualitySelector.from(
+                        preferredQuality,
+                        FallbackStrategy.lowerQualityOrHigherThan(
+                            preferredQuality
+                        )
+                    )
+
+                    val recorder = Recorder.Builder()
+                        .setQualitySelector(qualitySelector)
+                        .setTargetVideoEncodingBitRate(
+                            TARGET_BITRATE
+                        )
+                        .build()
+
+                    val videoCapture =
+                        VideoCapture.withOutput(recorder)
+
+                    provider.unbindAll()
+
+                    provider.bindToLifecycle(
+                        this,
+                        cameraSelector,
+                        videoCapture
+                    )
+
+                    val outputOptions = createOutputOptions()
+
+                    activeRecording = recorder
+                        .prepareRecording(this, outputOptions)
+                        .withAudioEnabled()
+                        .start(
+                            ContextCompat.getMainExecutor(this),
+                            { event: VideoRecordEvent ->
                                 when (event) {
                                     is VideoRecordEvent.Start -> {
                                         updateNotification(
-                                            "ĐANG GHI · Camera trước"
+                                            "ĐANG GHI · Camera trước · SD"
                                         )
                                     }
 
@@ -188,11 +158,11 @@ activeRecording = recorder
 
                                         if (event.hasError()) {
                                             updateNotification(
-                                                "Ghi lỗi: ${event.error}"
+                                                "Ghi lỗi (${event.error})"
                                             )
                                         } else {
                                             updateNotification(
-                                                "Đã lưu video"
+                                                "Đã lưu video. Chạm Dừng để thoát."
                                             )
                                         }
 
@@ -200,22 +170,23 @@ activeRecording = recorder
                                     }
                                 }
                             }
-                        }
+                        )
+
+                } catch (e: Exception) {
+                    updateNotification(
+                        "Không thể bắt đầu: ${e.message}"
                     )
+                    stopSelf()
 
-            } catch (e: Exception) {
-                updateNotification(
-                    "Không thể bắt đầu: ${e.message}"
-                )
-                stopSelf()
-
-            } finally {
-                isStarting = false
-            }
-        }, ContextCompat.getMainExecutor(this))
+                } finally {
+                    isStarting = false
+                }
+            },
+            ContextCompat.getMainExecutor(this)
+        )
     }
 
-    private fun createOutputOptions(): MediaStoreOutputOptions {): OutputOptions {
+    private fun createOutputOptions(): MediaStoreOutputOptions {
         val values = ContentValues().apply {
             put(
                 MediaStore.Video.Media.DISPLAY_NAME,
@@ -276,15 +247,15 @@ activeRecording = recorder
                 )
 
             while (cursor.moveToNext()) {
-                val uri =
-                    android.content.ContentUris.withAppendedId(
-                        collection,
-                        cursor.getLong(idColumn)
-                    )
+                val uri = ContentUris.withAppendedId(
+                    collection,
+                    cursor.getLong(idColumn)
+                )
 
                 try {
                     contentResolver.delete(uri, null, null)
                 } catch (_: Exception) {
+                    // Bỏ qua video không xóa được
                 }
             }
         }
