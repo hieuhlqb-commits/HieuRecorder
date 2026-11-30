@@ -43,9 +43,9 @@ class FloatingControlService : Service() {
         val speed = TextView(this).apply { tag = "speed"; text = "GPS  —"; setTextColor(-1); textSize = 10f; gravity = Gravity.CENTER; setPadding(2,3,2,3) }
         layout.addView(speed)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this@FloatingControlService).apply { text = "● GHI"; textSize = 8f; minHeight = 0; minimumHeight = 0; setPadding(3,0,3,0); setOnClickListener { ContextCompat.startForegroundService(this@FloatingControlService, Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_START)) } }, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(Button(this@FloatingControlService).apply { text = "■ DỪNG"; textSize = 11f; setOnClickListener { startService(Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } }, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(Button(this@FloatingControlService).apply { text = "×"; textSize = 11f; setOnClickListener { stopSelf() } }, LinearLayout.LayoutParams(-2, -2))
+        row.addView(Button(this@FloatingControlService).apply { text = "● GHI"; textSize = 11f; minHeight = 0; minimumHeight = 0; height = dp(34); setPadding(5,0,5,0); setOnClickListener { ContextCompat.startForegroundService(this@FloatingControlService, Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_START)) } }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(Button(this@FloatingControlService).apply { text = "■ DỪNG"; textSize = 10f; minHeight = 0; minimumHeight = 0; height = dp(34); setPadding(3,0,3,0); setOnClickListener { startService(Intent(this@FloatingControlService, RecorderService::class.java).setAction(RecorderService.ACTION_STOP)) } }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(Button(this@FloatingControlService).apply { text = "×"; textSize = 10f; minHeight = 0; minimumHeight = 0; height = dp(34); setPadding(2,0,2,0); setOnClickListener { stopSelf() } }, LinearLayout.LayoutParams(dp(30), dp(34))
         layout.addView(row)
         panel = layout
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
